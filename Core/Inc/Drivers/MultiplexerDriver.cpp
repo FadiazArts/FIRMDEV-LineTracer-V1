@@ -5,7 +5,6 @@
  *      Author: fadiazartamaulana
  */
 
-
 #include <MultiplexerDriver.h>
 
 CD74HC4067::CD74HC4067(GPIO_Pin s0,
@@ -14,13 +13,15 @@ CD74HC4067::CD74HC4067(GPIO_Pin s0,
 					   GPIO_Pin s3,
 					   UInt8 activeSensorCount) :
 		selectPins { s0, s1, s2, s3},
-		activeSensorCount(activeSensorCount > MaxHardwareChannels ? MaxHardwareChannels : activeSensorCount),
+		activeSensorCount(activeSensorCount < 1 ? 1 :
+						  (activeSensorCount > MaxHardwareChannels ? MaxHardwareChannels
+																   : activeSensorCount)),
 		currentChannel(0)
 		{}
 
 void CD74HC4067::SelectChannel(UInt8 channel)
 {
-		if (channel > MaxHardwareChannels) return;
+		if (channel >= MaxHardwareChannels) return;
 		currentChannel = channel;
 		WriteSelectPins(channel);
 }

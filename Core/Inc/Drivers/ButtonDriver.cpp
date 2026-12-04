@@ -55,6 +55,26 @@ Button::State_t Button::GetState()
 	return IDLE;
 }
 
+void Button::SetDebounceTime(UInt32 value)
+{
+	debounceTime = value;
+}
+
+void Button::SetHoldingTime(UInt32 value)
+{
+	holdTime = value;
+}
+
+void Button::SetRepeatTime(UInt32 value)
+{
+	repeatTime = value;
+}
+
+void Button::HandleReleased()
+{
+	NextState(IDLE);
+}
+
 void Button::NextState(State_t nextState)
 {
 	if (presentState != nextState) {

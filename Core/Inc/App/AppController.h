@@ -23,14 +23,37 @@
 
 #include <DisplayManagementService.h>
 #include <LineDetectorService.h>
+#include <StorageManagementService.h>
 
 class AppController {
 public:
-    void init();
-    void loop();
+	void init();
+	void loop();
 
 private:
-    String payload;
+	static constexpr UInt16 EepromAddress = 0x50;
+	static constexpr UInt32 SampleTimerPeriod = 6400;
+	static constexpr UInt8 LineSensorCount = 16;
+
+	BuzzerDriver buzzer;
+	Button btn1;
+	Button btn2;
+	Button btn3;
+	Button btn4;
+	Button btn5;
+	Button btn6;
+	CD74HC4067 mux;
+	LineDetectorService lineDetector;
+	StorageDriver storage;
+	StorageManagementService storageManagement;
+
+	Int8 clickToneIndex;
+
+	Int8 loadClickTone();
+	void onButtonClick();
+
+public:
+	AppController();
 };
 
 #endif

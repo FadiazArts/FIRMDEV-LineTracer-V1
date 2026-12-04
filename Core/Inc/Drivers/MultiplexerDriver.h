@@ -13,7 +13,7 @@
 
 struct GPIO_Pin {
 	GPIO_TypeDef *port;
-	UInt8 pin;
+	UInt16 pin;
 };
 
 class CD74HC4067 {
@@ -33,7 +33,6 @@ public:
 	UInt8 GetCurrentChannel() const;
 	UInt8 GetActiveChannelCount() const;
 
-
 private:
 	GPIO_Pin selectPins[MaxSelectorChannels];
 	UInt8 activeSensorCount;
@@ -41,6 +40,5 @@ private:
 
 	void WriteSelectPins(UInt8 channel);
 };
-
 
 #endif /* INC_DRIVERS_MULTIPLEXERDRIVER_H_ */

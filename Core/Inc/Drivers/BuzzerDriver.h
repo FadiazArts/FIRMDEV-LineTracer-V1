@@ -12,8 +12,9 @@
 #include <Helper/Typedef.h>
 
 struct Tone {
-	UInt8 *codec;
-	UInt8 *duration;
+	const UInt8 *codec;
+	const UInt8 *duration;
+	UInt8 length;
 };
 
 class BuzzerDriver {
@@ -26,24 +27,32 @@ public:
 	static constexpr UInt8 MaxToneRegistry = 10;
 
 	BuzzerDriver(GPIO_TypeDef *port, UInt16 pin, UInt8 activeLevel = 0x01);
+
 	void Routine();
-	void Play(UInt8 toneIndex);
+	UInt8 Play(UInt8 toneIndex);
 	void Stop();
-	UInt8 AddTone(Tone tone);
+	UInt8 AddTone(const Tone &tone);
+
 	UInt8 isPlaying() const { return presentState; }
 	BuzzerState_t GetStatus() const;
 
 private:
 	GPIO_TypeDef *port;
 	UInt16 pin;
-	UInt32 tick;
-	UInt32 previousTime;
-	UInt8 presentState;
+
 	UInt8 activeLevel;
+	UInt8 presentState;
+
+	UInt8 toneIndex;
+	UInt8 segmentIndex;
+	UInt32 segmentStart;
+	UInt32 tickCount;
+
 	Tone tone[MaxToneRegistry];
+	UInt8 toneCount;
+
+	void WritePin(UInt8 on);
+	void ApplySegment();
 };
-
-
-
 
 #endif /* INC_DRIVERS_BUZZERDRIVER_H_ */
