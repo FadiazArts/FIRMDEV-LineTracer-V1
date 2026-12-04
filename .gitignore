@@ -1,0 +1,26 @@
+# Build output
+Debug/
+Release/
+build/
+
+# Object / binary artifacts
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.su
+
+# STM32CubeIDE / Eclipse
+.settings/*.prefs.bak
+*.launch
+.metadata/
+RemoteSystemsTempFiles/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*~
+*.swp
