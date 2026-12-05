@@ -1,5 +1,5 @@
 /*
- * SensorAcquisitionService.cpp
+ * LineDetectorService.cpp
  *
  *  Created on: Dec 4, 2026
  *      Author: fadiazartamaulana
@@ -8,9 +8,15 @@
 #include <LineDetectorService.h>
 #include <adc.h>
 #include <tim.h>
+#include <FreeRTOS.h>
+#include <task.h>
 
 namespace {
 	LineDetectorService *activeInstance = NULL;
+
+	const UInt8 ChannelMap[Robot::SensorCount] = {
+		0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+	};
 
 	void dispatchConversion(UInt16 rawValue)
 	{
@@ -27,43 +33,28 @@ namespace {
 	}
 }
 
-LineDetectorService::LineDetectorService(CD74HC4067 &mux,
-										 UInt8 activeSensorCount,
-										 UInt16 threshold,
-										 UInt16 deadBand,
-										 LineColor_t lineColor) :
+LineDetectorService::LineDetectorService(CD74HC4067 &mux, UInt8 activeSensorCount) :
 		mux(mux),
 		activeSensorCount(activeSensorCount < 1 ? 1 :
 						  (activeSensorCount > MaxChannels ? MaxChannels : activeSensorCount)),
-		lineColor(lineColor),
-		thresholdValue(threshold),
-		deadBandValue(deadBand),
-		blackLevel(threshold > (UInt16)(deadBand / 2) ? (UInt16)(threshold - deadBand / 2) : 0),
-		whiteLevel((UInt16)(threshold + deadBand / 2)),
 		bufferIndex(0),
 		channelIndex(0),
-		error(0),
-		lineType(NORMAL_LINE),
-		frameReady(0)
+		frameCount(0),
+		listener(NULL)
 {
 	for (UInt8 i = 0; i < MaxChannels; i++) {
 		resultRaw[0][i] = 0;
 		resultRaw[1][i] = 0;
-		resultDiscrete[0][i] = 0;
-		resultDiscrete[1][i] = 0;
-		calibMin[i] = AdcMaxValue;
-		calibMax[i] = 0;
 	}
 }
 
 void LineDetectorService::Start()
 {
-	activeInstance = this;
+	HAL_ADCEx_Calibration_Start(&hadc1);
+
 	channelIndex = 0;
-	frameReady = 0;
-	error = 0;
-	lineType = NORMAL_LINE;
 	mux.ResetToFirstChannel();
+	activeInstance = this;
 }
 
 void LineDetectorService::Stop()
@@ -71,25 +62,6 @@ void LineDetectorService::Stop()
 	if (activeInstance == this) {
 		activeInstance = NULL;
 	}
-	frameReady = 0;
-}
-
-UInt8 LineDetectorService::rgbToDigit(UInt16 rawValue) const
-{
-	if (lineColor == LINE_COLOR_WHITE) {
-		if (rawValue >= whiteLevel) return 1;
-		if (rawValue <= blackLevel) return 0;
-		return 0;
-	}
-
-	if (rawValue <= blackLevel) return 1;
-	if (rawValue >= whiteLevel) return 0;
-	return 0;
-}
-
-UInt8 LineDetectorService::DigitizeSensorValue(UInt16 rawValue) const
-{
-	return rgbToDigit(rawValue);
 }
 
 void LineDetectorService::OnSampleTimerElapsedISR()
@@ -111,15 +83,9 @@ void LineDetectorService::OnConversionComplete(UInt16 rawValue)
 {
 	if (activeInstance != this) return;
 
-	UInt8 frame = bufferIndex;
 	UInt8 channel = channelIndex;
-
 	if (channel < activeSensorCount) {
-		resultRaw[frame][channel] = rawValue;
-		resultDiscrete[frame][channel] = rgbToDigit(rawValue);
-
-		if (rawValue < calibMin[channel]) calibMin[channel] = rawValue;
-		if (rawValue > calibMax[channel]) calibMax[channel] = rawValue;
+		resultRaw[bufferIndex][channel] = rawValue;
 	}
 
 	channelIndex = (UInt8)(channel + 1);
@@ -134,109 +100,32 @@ void LineDetectorService::OnConversionComplete(UInt16 rawValue)
 void LineDetectorService::publishFrame()
 {
 	bufferIndex = (UInt8)(bufferIndex ^ 0x01);
-	frameReady = 1;
+	frameCount = frameCount + 1;
 
-	computeError();
-	classifyLine();
-}
-
-void LineDetectorService::computeError()
-{
-	UInt8 frame = (UInt8)(bufferIndex ^ 0x01);
-	Int32 weightedSum = 0;
-	Int32 weightCount = 0;
-
-	for (UInt8 i = 0; i < activeSensorCount; i++) {
-		if (resultDiscrete[frame][i]) {
-			weightedSum += (Int32)i * (Int32)resultDiscrete[frame][i];
-			weightCount += resultDiscrete[frame][i];
-		}
-	}
-
-	if (weightCount == 0) {
-		error = 0;
-		return;
-	}
-
-	Int32 centroid = weightedSum / weightCount;
-	Int32 maxIndex = (Int32)(activeSensorCount - 1);
-	Int32 midpoint = maxIndex / 2;
-	Int32 span = (midpoint == 0) ? 1 : midpoint;
-
-	Int32 scaled = ((centroid - midpoint) * MaxError) / span;
-
-	if (scaled > MaxError)  scaled = MaxError;
-	if (scaled < -MaxError) scaled = -MaxError;
-
-	error = (Int16)scaled;
-}
-
-void LineDetectorService::classifyLine()
-{
-	UInt8 frame = (UInt8)(bufferIndex ^ 0x01);
-	UInt8 active = 0;
-	UInt8 firstIndex = MaxChannels;
-	UInt8 lastIndex = 0;
-	UInt8 transitions = 0;
-	UInt8 previous = 0;
-
-	for (UInt8 i = 0; i < activeSensorCount; i++) {
-		UInt8 on = resultDiscrete[frame][i];
-		if (on) {
-			active++;
-			if (firstIndex == MaxChannels) firstIndex = i;
-			lastIndex = i;
-		}
-		if (i > 0 && on != previous) transitions++;
-		previous = on;
-	}
-
-	if (active == 0) {
-		lineType = SPLIT_LINE;
-		return;
-	}
-
-	if (transitions > 1) {
-		lineType = SPLIT_LINE;
-		return;
-	}
-
-	Int32 midpoint = (Int32)(activeSensorCount - 1) / 2;
-	Int32 center = ((Int32)firstIndex + (Int32)lastIndex) / 2;
-
-	if (center < midpoint) {
-		lineType = LEFT_LINE;
-	} else if (center > midpoint) {
-		lineType = RIGHT_LINE;
-	} else {
-		lineType = center == midpoint ? CENTER_LINE : NORMAL_LINE;
+	osThreadId thread = listener;
+	if (thread != NULL) {
+		osSignalSet(thread, (int32_t)SignalFrameReady);
 	}
 }
 
-void LineDetectorService::Calibration()
+void LineDetectorService::CopyLatestFrame(UInt16 *destination) const
 {
-	for (UInt8 i = 0; i < MaxChannels; i++) {
-		calibMin[i] = AdcMaxValue;
-		calibMax[i] = 0;
+	if (destination == NULL) return;
+
+	UInt16 raw[Robot::SensorCount];
+
+	taskENTER_CRITICAL();
+	const UInt16 *frame = resultRaw[bufferIndex ^ 0x01];
+	for (UInt8 i = 0; i < Robot::SensorCount; i++) {
+		UInt8 channel = ChannelMap[i];
+		raw[i] = (channel < activeSensorCount) ? frame[channel] : 0;
 	}
-}
+	taskEXIT_CRITICAL();
 
-void LineDetectorService::CopyLatestFrame(UInt16 *destinationBuffer) const
-{
-	if (destinationBuffer == NULL) return;
-
-	UInt8 frame = (UInt8)(bufferIndex ^ 0x01);
-	for (UInt8 i = 0; i < activeSensorCount; i++) {
-		destinationBuffer[i] = resultRaw[frame][i];
+	for (UInt8 i = 0; i < Robot::SensorCount; i++) {
+		UInt16 value = (UInt16)(raw[i] >> 2);
+		destination[i] = RawInverted ? (UInt16)(Robot::SensorMaxValue - value) : value;
 	}
-}
-
-UInt16 LineDetectorService::GetSensorValue(UInt8 channel) const
-{
-	if (channel >= activeSensorCount) return 0;
-
-	UInt8 frame = (UInt8)(bufferIndex ^ 0x01);
-	return resultRaw[frame][channel];
 }
 
 extern "C" void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)

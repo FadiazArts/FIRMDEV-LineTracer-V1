@@ -55,4 +55,4 @@ private:
 	void ApplySegment();
 };
 
-#endif /* INC_DRIVERS_BUZZERDRIVER_H_ */
+#endif

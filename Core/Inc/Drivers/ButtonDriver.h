@@ -52,5 +52,4 @@ private:
 	void HandleAutoRepeat();
 };
 
-
-#endif /* INC_DRIVERS_BUTTONDRIVER_H_ */
+#endif

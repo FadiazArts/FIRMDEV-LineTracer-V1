@@ -41,4 +41,4 @@ private:
 	void WriteSelectPins(UInt8 channel);
 };
 
-#endif /* INC_DRIVERS_MULTIPLEXERDRIVER_H_ */
+#endif

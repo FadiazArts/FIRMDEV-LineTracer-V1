@@ -9,6 +9,6 @@
 #define INC_HELPER_BIT_H_
 
 #define bitWrite(src, bit, value) (value ? *src |= (1 << (bit)) : *src &= ~(1 << (bit)))
-#define bitRead(src, bit) (*src & (1 >> bit))
+#define bitRead(src, bit) ((*src >> (bit)) & 0x01)
 
-#endif /* INC_HELPER_BIT_H_ */
+#endif

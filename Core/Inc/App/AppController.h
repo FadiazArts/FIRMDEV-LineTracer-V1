@@ -10,30 +10,42 @@
 
 #ifdef __cplusplus
 
-#include <Bit.h>
-#include <Typedef.h>
-#include <String/StringLite.h>
+#include <cmsis_os.h>
+#include <Helper/Typedef.h>
 
 #include <ButtonDriver.h>
 #include <BuzzerDriver.h>
+#include <DisplayDriver.h>
 #include <MultiplexerDriver.h>
 #include <MotorDriver.h>
 #include <StorageDriver.h>
 #include <VoltageSensorDriver.h>
 
-#include <DisplayManagementService.h>
+#include <InputService.h>
 #include <LineDetectorService.h>
 #include <StorageManagementService.h>
+#include <DisplayManagementService.h>
+#include <ControlLoop.h>
 
 class AppController {
 public:
+	AppController();
+
 	void init();
 	void loop();
 
 private:
-	static constexpr UInt16 EepromAddress = 0x50;
+	static constexpr UInt16 EepromAddress     = 0x50;
 	static constexpr UInt32 SampleTimerPeriod = 6400;
-	static constexpr UInt8 LineSensorCount = 16;
+	static constexpr UInt8  LineSensorCount   = Robot::SensorCount;
+
+	static constexpr UInt32 ControlStackWords = 256;
+	static constexpr UInt32 UiStackWords      = 384;
+	static constexpr UInt32 DisplayStackWords = 160;
+
+	static constexpr UInt32 VbatPeriodMs      = 100;
+	static constexpr UInt32 SplashMs          = 300;
+	static constexpr UInt32 ResetHoldMs       = 1000;
 
 	BuzzerDriver buzzer;
 	Button btn1;
@@ -46,14 +58,27 @@ private:
 	LineDetectorService lineDetector;
 	StorageDriver storage;
 	StorageManagementService storageManagement;
+	MotorDriver motor;
+	SSD1315 oled;
+	VoltageSensor vbat;
+	InputService input;
+	ControlLoop control;
+	DisplayManagementService display;
 
-	Int8 clickToneIndex;
+	osThreadId controlThread;
+	osThreadId uiThread;
+	osThreadId displayThread;
+	osMessageQId commandQueue;
+	osMutexId framebufferMutex;
 
-	Int8 loadClickTone();
-	void onButtonClick();
+	void Boot();
+	void UiTask();
+	void SampleBattery();
+	static UInt8 ResetButtonsHeld();
 
-public:
-	AppController();
+	static void ControlTaskEntry(void const *argument);
+	static void UiTaskEntry(void const *argument);
+	static void DisplayTaskEntry(void const *argument);
 };
 
 #endif
@@ -69,4 +94,4 @@ void App_Loop(void);
 }
 #endif
 
-#endif /* INC_APP_APPCONTROLLER_H_ */
+#endif

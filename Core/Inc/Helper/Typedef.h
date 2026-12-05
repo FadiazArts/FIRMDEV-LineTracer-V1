@@ -18,6 +18,22 @@ typedef int8_t Int8;
 typedef int16_t Int16;
 typedef int32_t Int32;
 
-#define constrain(x,min,max) ((x > max) ? ((x < min) ? min : max) : x)
+#define constrain(x,min,max) (((x) < (min)) ? (min) : (((x) > (max)) ? (max) : (x)))
 
-#endif /* INC_HELPER_TYPEDEF_H_ */
+#ifdef __cplusplus
+inline Int32 Clamp(Int32 value, Int32 low, Int32 high)
+{
+	if (value < low) return low;
+	if (value > high) return high;
+	return value;
+}
+
+inline Int32 Wrap(Int32 value, Int32 low, Int32 high)
+{
+	if (value < low) return high;
+	if (value > high) return low;
+	return value;
+}
+#endif
+
+#endif

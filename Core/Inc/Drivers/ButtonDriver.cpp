@@ -1,5 +1,5 @@
 /*
- * Button.cpp
+ * ButtonDriver.cpp
  *
  *  Created on: Dec 3, 2026
  *      Author: fadiazartamaulana
@@ -105,7 +105,6 @@ void Button::HandlePressed()
 	}
 }
 
-
 void Button::HandleHold()
 {
 	if (!HAL_GPIO_ReadPin(port, pin)) {
@@ -133,5 +132,3 @@ UInt8 Button::isPressed() {
 	else
 		return 0x00;
 }
-
-
