@@ -7,3 +7,10 @@ _autosave-*
 *-backups/
 _restore_backup_*/
 .history/
+
+# Fabrication outputs: generate from KiCad (attach to GitHub Releases when ordering)
+gerber/
+*.gbr
+*.gbrjob
+*.drl
+*.csv
